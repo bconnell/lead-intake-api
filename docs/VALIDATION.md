@@ -2,6 +2,10 @@
 
 This project separates fast application feedback from checks that require a real PostgreSQL server.
 
+## Local-only network boundary
+
+The application binds to loopback (`127.0.0.1`) unless `SERVER_ADDRESS` is explicitly configured. This is a safe default for an unauthenticated demonstration API, not a substitute for authentication, authorization, or request rate limiting. An operator must verify external access controls before enabling non-loopback listening. The test suite verifies the configured default and includes a real embedded-server HTTP test on IPv4 loopback and a refusal test against active non-loopback IPv4 interfaces. A skipped negative test (no eligible interface) does not establish the boundary. These tests do not prove external gateway security. The new listener tests require execution on the exact candidate; their presence is not a passing result.
+
 ## Local validation
 
 Use the committed Maven Wrapper and the repository validation script:
@@ -26,3 +30,9 @@ The CI workflow uses Java 21 and the Maven Wrapper. `clean verify` runs the H2-b
 ## Reading the results
 
 H2 tests cover application behavior quickly but do not establish PostgreSQL behavior. The Testcontainers suite exercises the API against PostgreSQL; the Compose smoke check verifies that the documented database service starts and becomes ready. Review the GitHub Actions run for the exact commit under consideration. A skipped or blocked PostgreSQL check is not a pass.
+
+## Current evidence and pending candidate
+
+The hosted [main run 42551862352](https://github.com/bconnell/lead-intake-api/actions/runs/42551862352) completed the Maven unit/integration/packaging and Compose PostgreSQL readiness steps on `a615fc206a1e0fb8332a1cf110a26924c206812e`. That revision did not yet contain the loopback correction. [PR #4 run 42674009202](https://github.com/bconnell/lead-intake-api/actions/runs/42674009202) concluded failure and returned zero jobs in the available Actions API; the failure cause is not established. Do not infer a test failure, success, or billing cause from an empty job list. The changed candidate needs a fresh exact-commit gate. Record the real listener test result, including any skips, and the full PostgreSQL gate before integration.
+
+Review the resolved Maven dependency graph and current advisories in an authorized environment before distribution; no fresh dependency scan is claimed. See [privacy and deployment boundaries](COMPLIANCE_SCOPE.md).
