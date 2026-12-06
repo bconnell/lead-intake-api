@@ -37,6 +37,12 @@ jobs:
         run: |
           ./mvnw -B -ntp org.cyclonedx:cyclonedx-maven-plugin:2.9.3:makeBom -DincludeTestScope=true -DoutputFormat=json -DschemaVersion=1.6 -Dcyclonedx.skipAttach=true
           jq -e '(.components | length) > 0 and all(.components[]; (.purl // "") | startswith("pkg:maven/"))' target/bom.json
+          jq -e '
+            any(.components[]; .group == "org.apache.tomcat.embed" and .name == "tomcat-embed-core" and .version == "11.0.25") and
+            any(.components[]; .group == "tools.jackson.core" and .name == "jackson-core" and .version == "3.1.7") and
+            any(.components[]; .group == "tools.jackson.core" and .name == "jackson-databind" and .version == "3.1.7") and
+            all(.components[]; if .group == "org.apache.tomcat.embed" then .version == "11.0.25" else true end)
+          ' target/bom.json
           jq -r '.components[] | .purl' target/bom.json | sort
           jq -r '"Resolved Maven component count: " + (.components | length | tostring)' target/bom.json
 

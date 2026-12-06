@@ -48,3 +48,5 @@ The SBOM can also be generated locally from the project root with Java 21 and th
 ```
 
 Use a verified OSV-Scanner binary appropriate to the local platform and run `osv-scanner scan source --lockfile=target/bom.json`. Keep the generated inventory in the ignored target directory; never scan or upload personal files. The hosted scanner's pin and checksum are in the workflow.
+
+The first advisory run ([47553680132](https://github.com/bconnell/lead-intake-api/actions/runs/47553680132)) inventoried 129 components and reported 11 known advisories: 4 critical, 5 high, 2 medium. The affected packages were Tomcat embed core 11.0.24 and Jackson core/databind 3.1.5. The candidate raises the Spring Boot managed Tomcat family to 11.0.25 and Jackson BOM to 3.1.7. The inventory asserts the patched resolved versions; rerun the scan and full integration gate. Remove the temporary version assertions/overrides together when a verified parent upgrade supersedes them. No advisory is suppressed.
