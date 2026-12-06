@@ -21,10 +21,10 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Set up Java 21
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: '21'
@@ -32,6 +32,32 @@ jobs:
 
       - name: Run unit, PostgreSQL integration, and packaging checks
         run: ./mvnw -B -ntp clean verify
+
+      - name: Inventory resolved Maven dependencies
+        run: |
+          ./mvnw -B -ntp org.cyclonedx:cyclonedx-maven-plugin:2.9.3:makeBom -DincludeTestScope=true -DoutputFormat=json -DschemaVersion=1.6 -Dcyclonedx.skipAttach=true
+          jq -e '(.components | length) > 0 and all(.components[]; (.purl // "") | startswith("pkg:maven/"))' target/bom.json
+          jq -e '
+            any(.components[]; .group == "org.apache.tomcat.embed" and .name == "tomcat-embed-core" and .version == "11.0.25") and
+            any(.components[]; .group == "tools.jackson.core" and .name == "jackson-core" and .version == "3.1.7") and
+            any(.components[]; .group == "tools.jackson.core" and .name == "jackson-databind" and .version == "3.1.7") and
+            all(.components[]; if .group == "org.apache.tomcat.embed" then .version == "11.0.25" else true end)
+          ' target/bom.json
+          jq -r '.components[] | .purl' target/bom.json | sort
+          jq -r '"Resolved Maven component count: " + (.components | length | tostring)' target/bom.json
+
+      - name: Scan resolved dependencies for known vulnerabilities
+        shell: bash
+        run: |
+          set -euo pipefail
+          scanner="$RUNNER_TEMP/osv-scanner"
+          curl --fail --silent --show-error --location --retry 2 --max-time 90 \
+            https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64 \
+            --output "$scanner"
+          echo "fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8  $scanner" | sha256sum --check
+          chmod 700 "$scanner"
+          "$scanner" --version
+          "$scanner" scan source --lockfile=target/bom.json
 
       - name: Start PostgreSQL with Compose and verify readiness
         shell: bash

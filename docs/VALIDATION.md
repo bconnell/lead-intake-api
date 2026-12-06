@@ -36,3 +36,17 @@ H2 tests cover application behavior quickly but do not establish PostgreSQL beha
 The hosted [main run 42551862352](https://github.com/bconnell/lead-intake-api/actions/runs/42551862352) completed the Maven unit/integration/packaging and Compose PostgreSQL readiness steps on `a615fc206a1e0fb8332a1cf110a26924c206812e`. That revision did not yet contain the loopback correction. [PR #4 run 42674009202](https://github.com/bconnell/lead-intake-api/actions/runs/42674009202) concluded failure and returned zero jobs in the available Actions API; the failure cause is not established. Do not infer a test failure, success, or billing cause from an empty job list. The changed candidate needs a fresh exact-commit gate. Record the real listener test result, including any skips, and the full PostgreSQL gate before integration.
 
 Review the resolved Maven dependency graph and current advisories in an authorized environment before distribution; no fresh dependency scan is claimed. See [privacy and deployment boundaries](COMPLIANCE_SCOPE.md).
+
+## Resolved dependency security gate
+
+CI generates a CycloneDX 1.6 JSON inventory from Maven's resolved application dependencies, including test scope, using the pinned CycloneDX Maven plugin 2.9.3. It rejects an empty inventory or missing Maven package URLs, prints the component identities, downloads the pinned OSV-Scanner 2.7.1 Linux runner binary from the official release, and verifies its SHA-256 before execution. Any advisory finding or scanner failure blocks the check; do not suppress findings or confuse service failure with a clean result. The scan does not add application dependencies or require a second test build. It covers the resolved application and test graph, not the entire Maven plugin, runner OS, JDK or PostgreSQL container supply chain. A clean result means no matching known advisories in the scanner's data at execution time, not proof of absence of vulnerabilities. Review findings and apply the smallest compatible upgrade, then repeat the complete tests and scan. No scan success is claimed until CI logs establish it for the exact candidate.
+
+The SBOM can also be generated locally from the project root with Java 21 and the committed wrapper:
+
+```powershell
+.\mvnw.cmd -B -ntp org.cyclonedx:cyclonedx-maven-plugin:2.9.3:makeBom "-DincludeTestScope=true" "-DoutputFormat=json" "-DschemaVersion=1.6" "-Dcyclonedx.skipAttach=true"
+```
+
+Use a verified OSV-Scanner binary appropriate to the local platform and run `osv-scanner scan source --lockfile=target/bom.json`. Keep the generated inventory in the ignored target directory; never scan or upload personal files. The hosted scanner's pin and checksum are in the workflow.
+
+The first advisory run ([47553680132](https://github.com/bconnell/lead-intake-api/actions/runs/47553680132)) inventoried 129 components and reported 11 known advisories: 4 critical, 5 high, 2 medium. The affected packages were Tomcat embed core 11.0.24 and Jackson core/databind 3.1.5. The candidate raises the Spring Boot managed Tomcat family to 11.0.25 and Jackson BOM to 3.1.7. The inventory asserts the patched resolved versions; rerun the scan and full integration gate. Remove the temporary version assertions/overrides together when a verified parent upgrade supersedes them. No advisory is suppressed.
