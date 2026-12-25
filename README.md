@@ -6,7 +6,7 @@ A compact Java 21 and Spring Boot 4 REST API for lead intake, backed by PostgreS
 
 The API supports lead creation, retrieval, pagination and filtering, status updates, deletion, and statistics.
 
-**Security boundary:** This portfolio API intentionally does not implement authentication or authorization. Its GET endpoints expose contact details and its PATCH/DELETE endpoints change or remove leads. It therefore binds to `127.0.0.1` by default. **Do not expose it directly to the public internet or an untrusted network.** Any real deployment needs an authenticated, authorized, rate-limited front end or gateway, with access restrictions verified end to end. Set `SERVER_ADDRESS` explicitly only after that protection exists; setting it to `0.0.0.0` alone does not make the API safe. CI runs the H2-backed test suite and real PostgreSQL Testcontainers integration tests, then starts the Compose database service and verifies its health and readiness. See [validation guidance](docs/VALIDATION.md) for what each check proves and [portfolio completeness](docs/PORTFOLIO_COMPLETENESS.md) for current scope, evidence, and limits.
+**Security boundary:** This portfolio API intentionally does not implement authentication or authorization. Its GET endpoints expose contact details and its PATCH/DELETE endpoints change or remove leads. It therefore binds to `127.0.0.1` by default. **Do not expose it directly to the public internet or an untrusted network.** Any real deployment needs an authenticated, authorized, rate-limited front end or gateway, with access restrictions verified end to end. The default exact Host allowlist accepts `localhost`, `127.0.0.1` and `[::1]` without resolving DNS, and the API returns `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`. These are defense in depth, not authentication. Set `SERVER_ADDRESS` explicitly only after that protection exists; setting it to `0.0.0.0` alone does not make the API safe. An independently secured gateway must also set `LEAD_INTAKE_ALLOWED_HOSTS` to the exact Host header name(s) the API will receive (not X-Forwarded-Host), as a comma-separated list without ports, schemes or wildcards. CI runs the H2-backed test suite and real PostgreSQL Testcontainers integration tests, then starts the Compose database service and verifies its health and readiness. See [validation guidance](docs/VALIDATION.md) for what each check proves and [portfolio completeness](docs/PORTFOLIO_COMPLETENESS.md) for current scope, evidence, and limits.
 
 See [privacy and deployment boundaries](docs/COMPLIANCE_SCOPE.md) before using real contact data.
 
@@ -65,7 +65,7 @@ Content-Type: application/json
 {"status":"QUALIFIED"}
 ```
 
-List requests accept `page` (default `0`), `size` (default `20`, range `1–100`), and optional `status`:
+List requests accept `page` (default `0`), `size` (default `20`, range `1–100`), and optional `status`. The derived offset (`page × size`) must be representable by JPA's signed integer first-result parameter; larger offsets return a safe `400` before a repository query:
 
 ```http
 GET /api/leads?status=QUALIFIED&page=0&size=20

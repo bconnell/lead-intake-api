@@ -1,5 +1,6 @@
 package com.leadintake.api.common.error;
 
+import com.leadintake.api.lead.service.InvalidLeadPageException;
 import com.leadintake.api.lead.service.LeadNotFoundException;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -66,6 +67,14 @@ public class ApiExceptionHandler {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(
                 HttpStatus.BAD_REQUEST,
                 "Request parameters are invalid.");
+        problem.setTitle("Bad Request");
+        return problem;
+    }
+
+    @ExceptionHandler(InvalidLeadPageException.class)
+    ProblemDetail handleUnrepresentablePage() {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.BAD_REQUEST, "Page offset exceeds the supported database range.");
         problem.setTitle("Bad Request");
         return problem;
     }

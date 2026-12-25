@@ -77,6 +77,11 @@ public class LeadService {
     public LeadPageResponse list(int page, int size, LeadStatus status) {
         Sort sort = Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
         Pageable pageable = PageRequest.of(page, size, sort);
+        // JPA accepts an int first-result offset. Validate the derived bound
+        // before invoking a repository, rather than imposing a fixed page cap.
+        if (pageable.getOffset() > Integer.MAX_VALUE) {
+            throw new InvalidLeadPageException();
+        }
         Page<LeadEntity> leads = status == null
                 ? leadRepository.findAll(pageable)
                 : leadRepository.findByStatus(status, pageable);

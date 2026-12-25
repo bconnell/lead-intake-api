@@ -18,3 +18,8 @@ server:
   # off public interfaces unless an independently secured gateway is in place.
   address: ${SERVER_ADDRESS:127.0.0.1}
   port: ${SERVER_PORT:8080}
+
+lead-intake:
+  # Defense in depth; addresses are compared without DNS resolution.
+  # External gateways require independently verified authentication and authorization.
+  allowed-hosts: "${LEAD_INTAKE_ALLOWED_HOSTS:localhost,127.0.0.1,[::1]}"

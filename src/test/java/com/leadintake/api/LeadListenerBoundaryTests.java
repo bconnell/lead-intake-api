@@ -12,6 +12,7 @@ import java.net.NetworkInterface;
 import java.net.Socket;
 import java.net.ConnectException;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -44,6 +45,22 @@ class LeadListenerBoundaryTests {
         HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(response.body()).contains("\"total\"");
+    }
+
+    @Test
+    void refusesNonAllowlistedHostOnRealLoopbackConnection() throws Exception {
+        try (Socket socket = new Socket()) {
+            socket.connect(new InetSocketAddress("127.0.0.1", port), 3000);
+            socket.setSoTimeout(5000);
+            String request = "GET /api/leads/stats HTTP/1.1\r\n"
+                    + "Host: untrusted.example.test:" + port + "\r\n"
+                    + "Connection: close\r\n\r\n";
+            socket.getOutputStream().write(request.getBytes(StandardCharsets.US_ASCII));
+            String response = new String(socket.getInputStream().readNBytes(2048), StandardCharsets.US_ASCII);
+            assertThat(response).startsWith("HTTP/1.1 403");
+            assertThat(response).containsIgnoringCase("Cache-Control: no-store");
+            assertThat(response).doesNotContain("\"total\"");
+        }
     }
 
     @Test

@@ -206,6 +206,63 @@ class LeadApiTests {
     }
 
     @Test
+    void rejectsUnrepresentableDatabasePageBeforeQuerying() throws Exception {
+        clearInvocations(leadRepository);
+        mockMvc.perform(get("/api/leads")
+                        .param("page", "2147483647")
+                        .param("size", "100"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.detail").value("Page offset exceeds the supported database range."));
+        verify(leadRepository, never()).findAll(any(Pageable.class));
+    }
+
+    @Test
+    void refusesForeignHostBeforeReadingOrWritingLeadData() throws Exception {
+        clearInvocations(leadRepository);
+        mockMvc.perform(get("/api/leads")
+                        .header(HttpHeaders.HOST, "untrusted.example.test"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/leads")
+                        .header(HttpHeaders.HOST, "untrusted.example.test")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createRequest("Synthetic", "host-" + UUID.randomUUID() + "@example.test", null)))
+                .andExpect(status().isForbidden());
+        verify(leadRepository, never()).findAll(any(Pageable.class));
+        verify(leadRepository, never()).save(any(LeadEntity.class));
+    }
+
+    @Test
+    void rejectsAmbiguousOrMalformedHostAuthorities() throws Exception {
+        for (String host : new String[]{"localhost:", "localhost:0", "localhost:65536",
+                "untrusted.example.test@localhost", "localhost/path", "localhost?x=1",
+                "localhost,untrusted.example.test"}) {
+            mockMvc.perform(get("/api/leads").header(HttpHeaders.HOST, host))
+                    .andExpect(status().isForbidden());
+        }
+        mockMvc.perform(get("/api/leads").header(HttpHeaders.HOST, "localhost", "untrusted.example.test"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void acceptsRepresentableMaximumJpaOffset() throws Exception {
+        mockMvc.perform(get("/api/leads")
+                        .param("page", "2147483647")
+                        .param("size", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page").value(2147483647))
+                .andExpect(jsonPath("$.content.length()").value(0));
+    }
+
+    @Test
+    void keepsLeadResponsesOutOfHttpCaches() throws Exception {
+        mockMvc.perform(get("/api/leads").header(HttpHeaders.HOST, "localhost:8080"))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"));
+    }
+
+    @Test
     void listsLeadsWithDefaultPageMetadata() throws Exception {
         mockMvc.perform(get("/api/leads"))
                 .andExpect(status().isOk())
